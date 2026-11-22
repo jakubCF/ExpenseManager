@@ -1,3 +1,5 @@
+export type EntryStatus = 'pending' | 'approved' | 'rejected' | 'deleted';
+
 export interface LineItem {
   name: string;
   price: number;
@@ -23,5 +25,6 @@ export interface Entry {
   payment_method: string;
   line_items: LineItem[] | { data: LineItem[] };
   file_name: string;
-  approved: boolean;
+  approved?: boolean;
+  status?: EntryStatus;
 }

@@ -1,4 +1,4 @@
-import { Entry } from '@/types';
+import { Entry, EntryStatus } from '@/types';
 import { format } from 'date-fns';
 
 interface EntryListProps {
@@ -13,6 +13,19 @@ const parseLocalDate = (dateString: string): Date => {
   // Parse YYYY-MM-DD format without timezone conversion
   const [year, month, day] = dateString.split('T')[0].split('-').map(Number);
   return new Date(year, month - 1, day);
+};
+
+const getStatusBadgeStyle = (status?: EntryStatus) => {
+  switch (status) {
+    case 'approved':
+      return 'bg-green-100 text-green-800';
+    case 'rejected':
+      return 'bg-red-100 text-red-800';
+    case 'deleted':
+      return 'bg-gray-100 text-gray-800';
+    default:
+      return 'bg-yellow-100 text-yellow-800';
+  }
 };
 
 export default function EntryList({
@@ -52,40 +65,37 @@ export default function EntryList({
         {entries.length === 0 ? (
           <div className="p-4 text-center text-gray-500">No entries found</div>
         ) : (
-          entries.map((entry) => (
-            <button
-              key={entry.id}
-              onClick={() => onSelect(entry)}
-              className={`w-full text-left p-4 transition-colors ${
-                selectedEntry?.id === entry.id
-                  ? 'bg-blue-50 border-l-4 border-blue-500'
-                  : 'hover:bg-gray-50'
-              }`}
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex-1">
-                  <p className="font-semibold text-gray-900">{entry.store_name}</p>
-                  <p className="text-sm text-gray-600">
-                    {entry.date_of_purchase ? format(parseLocalDate(entry.date_of_purchase), 'MMM dd, yyyy') : 'N/A'}
-                  </p>
-                  <p className="text-sm font-medium text-gray-800">
-                    ${Number(entry.total).toFixed(2)}
-                  </p>
-                </div>
-                <div className="text-right">
-                  {entry.approved ? (
-                    <span className="inline-block px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">
-                      Approved
+          entries.map((entry) => {
+            const status = entry.status || (entry.approved ? 'approved' : 'pending') as EntryStatus;
+            return (
+              <button
+                key={entry.id}
+                onClick={() => onSelect(entry)}
+                className={`w-full text-left p-4 transition-colors ${
+                  selectedEntry?.id === entry.id
+                    ? 'bg-blue-50 border-l-4 border-blue-500'
+                    : 'hover:bg-gray-50'
+                }`}
+              >
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <p className="font-semibold text-gray-900">{entry.store_name}</p>
+                    <p className="text-sm text-gray-600">
+                      {entry.date_of_purchase ? format(parseLocalDate(entry.date_of_purchase), 'MMM dd, yyyy') : 'N/A'}
+                    </p>
+                    <p className="text-sm font-medium text-gray-800">
+                      ${Number(entry.total).toFixed(2)}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span className={`inline-block px-2 py-1 text-xs font-semibold capitalize rounded-full ${getStatusBadgeStyle(status)}`}>
+                      {status}
                     </span>
-                  ) : (
-                    <span className="inline-block px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">
-                      Pending
-                    </span>
-                  )}
+                  </div>
                 </div>
-              </div>
-            </button>
-          ))
+              </button>
+            );
+          })
         )}
       </div>
     </div>

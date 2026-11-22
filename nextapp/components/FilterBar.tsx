@@ -6,6 +6,7 @@ interface Filters {
   date_from: string;
   date_to: string;
   approved: string;
+  status: string;
 }
 
 interface FilterBarProps {
@@ -64,6 +65,7 @@ export default function FilterBar({ filters, setFilters }: FilterBarProps) {
       date_from: '',
       date_to: '',
       approved: '',
+      status: '',
     });
   };
 
@@ -131,13 +133,15 @@ export default function FilterBar({ filters, setFilters }: FilterBarProps) {
               Status
             </label>
             <select
-              value={filters.approved}
-              onChange={(e) => handleChange('approved', e.target.value)}
+              value={filters.status}
+              onChange={(e) => handleChange('status', e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
             >
               <option value="">All</option>
-              <option value="true">Approved</option>
-              <option value="false">Pending</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+              <option value="deleted">Deleted</option>
             </select>
           </div>
 

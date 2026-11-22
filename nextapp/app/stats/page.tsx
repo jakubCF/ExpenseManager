@@ -21,7 +21,7 @@ export default function StatsPage() {
     const fetchStats = async () => {
       try {
         setLoading(true);
-        const res = await fetch('/api/entries?approved=true');
+        const res = await fetch('/api/entries?status=approved');
         const entries: Entry[] = await res.json();
 
         const yearMap = new Map<number, YearStats>();

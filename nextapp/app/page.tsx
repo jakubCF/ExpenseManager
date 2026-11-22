@@ -17,6 +17,7 @@ export default function Home() {
     date_from: '',
     date_to: '',
     approved: '',
+    status: '',
   });
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -30,7 +31,8 @@ export default function Home() {
         if (filters.date_of_purchase) params.append('date_of_purchase', filters.date_of_purchase);
         if (filters.date_from) params.append('date_from', filters.date_from);
         if (filters.date_to) params.append('date_to', filters.date_to);
-        if (filters.approved) params.append('approved', filters.approved);
+        if (filters.status) params.append('status', filters.status);
+        else if (filters.approved) params.append('approved', filters.approved);
 
         const res = await fetch(`/api/entries?${params.toString()}`);
         const data = await res.json();
@@ -66,7 +68,17 @@ export default function Home() {
 
   const handleApprove = async () => {
     if (!selectedEntry) return;
-    await handleSave({ ...selectedEntry, approved: true });
+    await handleSave({ ...selectedEntry, status: 'approved', approved: true });
+  };
+
+  const handleReject = async () => {
+    if (!selectedEntry) return;
+    await handleSave({ ...selectedEntry, status: 'rejected', approved: false });
+  };
+
+  const handleDelete = async () => {
+    if (!selectedEntry) return;
+    await handleSave({ ...selectedEntry, status: 'deleted', approved: false });
   };
 
   const handleCreate = () => setModalOpen(true);
@@ -76,7 +88,7 @@ export default function Home() {
       const res = await fetch('/api/entries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newEntry),
+        body: JSON.stringify({ ...newEntry, status: 'pending' }),
       });
       if (res.ok) {
         const created = await res.json();
@@ -125,6 +137,8 @@ export default function Home() {
                 entry={selectedEntry}
                 onSave={handleSave}
                 onApprove={handleApprove}
+                onReject={handleReject}
+                onDelete={handleDelete}
                 onEntryChange={setSelectedEntry}
               />
             </div>

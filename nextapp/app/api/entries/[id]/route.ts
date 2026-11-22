@@ -41,6 +41,7 @@ export async function PUT(
       payment_method,
       line_items,
       approved,
+      status,
     } = body;
 
     const result = await query(
@@ -48,8 +49,8 @@ export async function PUT(
        SET store_name = $1, store_address = $2, store_phone = $3, 
            date_of_purchase = $4, subtotal = $5, gst = $6, hst = $7, 
            total = $8, total_discounts = $9, payment_method = $10, 
-           line_items = $11, approved = $12
-       WHERE id = $13 RETURNING *`,
+           line_items = $11, approved = $12, status = $13
+       WHERE id = $14 RETURNING *`,
       [
         store_name,
         store_address,
@@ -63,6 +64,7 @@ export async function PUT(
         payment_method,
         JSON.stringify(line_items),
         approved,
+        status,
         id,
       ]
     );

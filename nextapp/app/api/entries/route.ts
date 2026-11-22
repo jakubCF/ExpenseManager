@@ -9,6 +9,7 @@ export async function GET(request: NextRequest) {
     const dateFrom = searchParams.get('date_from');
     const dateTo = searchParams.get('date_to');
     const approved = searchParams.get('approved');
+    const status = searchParams.get('status');
 
     let sql = 'SELECT * FROM public.chrisexp WHERE 1=1';
     const params: (string | boolean)[] = [];
@@ -32,7 +33,13 @@ export async function GET(request: NextRequest) {
       paramIndex += 2;
     }
 
-    if (approved !== null && approved !== undefined) {
+    // Handle status filter
+    if (status) {
+      sql += ` AND COALESCE(status, CASE WHEN approved = true THEN 'approved' ELSE 'pending' END) = $${paramIndex}`;
+      params.push(status);
+      paramIndex++;
+    } else if (approved !== null && approved !== undefined) {
+      // Legacy support for approved filter
       sql += ` AND approved = $${paramIndex}`;
       params.push(approved === 'true');
       paramIndex++;
@@ -66,13 +73,14 @@ export async function POST(request: NextRequest) {
       line_items = null,
       file_name = null,
       approved = false,
+      status = 'pending',
     } = body;
 
     const result = await query(
       `INSERT INTO public.chrisexp (
         store_name, store_address, store_phone, date_of_purchase, subtotal,
-        gst, hst, total, total_discounts, payment_method, line_items, file_name, approved
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+        gst, hst, total, total_discounts, payment_method, line_items, file_name, approved, status
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
       [
         store_name,
         store_address,
@@ -87,6 +95,7 @@ export async function POST(request: NextRequest) {
         line_items ? JSON.stringify(line_items) : null,
         file_name,
         approved,
+        status,
       ]
     );
 

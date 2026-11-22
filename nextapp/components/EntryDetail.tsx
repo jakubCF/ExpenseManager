@@ -1,14 +1,15 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Entry, LineItem } from '@/types';
+import { Entry, LineItem, EntryStatus } from '@/types';
 import LineItemsEditor from './LineItemsEditor';
-import Image from 'next/image';
 
 interface EntryDetailProps {
   entry: Entry;
   onSave: (entry: Entry) => Promise<void>;
   onApprove: () => Promise<void>;
+  onReject: () => Promise<void>;
+  onDelete: () => Promise<void>;
   onEntryChange: (entry: Entry) => void;
 }
 
@@ -16,11 +17,15 @@ export default function EntryDetail({
   entry,
   onSave,
   onApprove,
+  onReject,
+  onDelete,
   onEntryChange,
 }: EntryDetailProps) {
   const [imageUrl, setImageUrl] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [approving, setApproving] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [localEntry, setLocalEntry] = useState(entry);
 
   // Fetch S3 image URL
@@ -78,6 +83,24 @@ export default function EntryDetail({
     }
   };
 
+  const handleReject = async () => {
+    setRejecting(true);
+    try {
+      await onReject();
+    } finally {
+      setRejecting(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await onDelete();
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const isTotalValid = () => {
     const subtotal = parseFloat(String(localEntry.subtotal ?? 0));
     const gst = parseFloat(String(localEntry.gst ?? 0));
@@ -88,11 +111,31 @@ export default function EntryDetail({
     return calculated === totalRounded;
   };
 
+  const getStatusColor = (status?: EntryStatus) => {
+    switch (status) {
+      case 'approved':
+        return 'bg-green-100 text-green-800';
+      case 'rejected':
+        return 'bg-red-100 text-red-800';
+      case 'deleted':
+        return 'bg-gray-100 text-gray-800';
+      default:
+        return 'bg-yellow-100 text-yellow-800';
+    }
+  };
+
+  const currentStatus = localEntry.status || (localEntry.approved ? 'approved' : 'pending');
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-screen">
       {/* Details */}
       <div className="lg:col-span-1 bg-white rounded-lg shadow p-6 overflow-y-auto max-h-[calc(100vh-250px)]">
-        <h2 className="text-2xl font-bold mb-6 text-gray-900">Entry Details</h2>
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-2xl font-bold text-gray-900">Entry Details</h2>
+          <span className={`px-3 py-1 rounded-full text-sm font-medium capitalize ${getStatusColor(currentStatus as EntryStatus)}`}>
+            {currentStatus}
+          </span>
+        </div>
 
         <div className="space-y-4">
           <div>
@@ -222,20 +265,34 @@ export default function EntryDetail({
             />
           </div>
 
-          <div className="flex gap-3 py-4 border-t">
+          <div className="flex flex-col gap-2 py-4 border-t">
             <button
               onClick={handleSave}
               disabled={saving}
-              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 font-medium"
+              className="w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 font-medium"
             >
               {saving ? 'Saving...' : 'Save Changes'}
             </button>
             <button
               onClick={handleApprove}
-              disabled={approving || entry.approved || !isTotalValid()}
-              className="flex-1 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50 font-medium"
+              disabled={approving || currentStatus === 'approved' || !isTotalValid()}
+              className="w-full px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50 font-medium"
             >
-              {approving ? 'Approving...' : 'Save & Approve'}
+              {approving ? 'Approving...' : 'Approve'}
+            </button>
+            <button
+              onClick={handleReject}
+              disabled={rejecting || currentStatus === 'rejected'}
+              className="w-full px-4 py-2 bg-orange-600 text-white rounded-md hover:bg-orange-700 disabled:opacity-50 font-medium"
+            >
+              {rejecting ? 'Rejecting...' : 'Reject'}
+            </button>
+            <button
+              onClick={handleDelete}
+              disabled={deleting || currentStatus === 'deleted'}
+              className="w-full px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50 font-medium"
+            >
+              {deleting ? 'Deleting...' : 'Delete'}
             </button>
           </div>
 
