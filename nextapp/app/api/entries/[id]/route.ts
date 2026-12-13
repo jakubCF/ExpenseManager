@@ -1,5 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { toSqlParameter, validateEntryPayload } from '@/lib/entry-validation';
+
+const entryColumns: Record<string, string> = {
+  store_name: 'store_name',
+  store_address: 'store_address',
+  store_phone: 'store_phone',
+  date_of_purchase: 'date_of_purchase',
+  subtotal: 'subtotal',
+  gst: 'gst',
+  hst: 'hst',
+  total: 'total',
+  total_discounts: 'total_discounts',
+  payment_method: 'payment_method',
+  line_items: 'line_items',
+  file_name: 'file_name',
+  approved: 'approved',
+  status: 'status',
+};
 
 export async function GET(
   request: NextRequest,
@@ -7,6 +25,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
+    if (!/^\d+$/.test(id) || Number(id) < 1) {
+      return NextResponse.json({ error: 'id must be a positive integer' }, { status: 400 });
+    }
     const result = await query('SELECT * FROM public.chrisexp WHERE id = $1', [id]);
     
     if (result.rows.length === 0) {
@@ -26,47 +47,36 @@ export async function PUT(
 ) {
   try {
     const { id } = await params;
-    const body = await request.json();
+    if (!/^\d+$/.test(id) || Number(id) < 1) {
+      return NextResponse.json({ error: 'id must be a positive integer' }, { status: 400 });
+    }
 
-    const {
-      store_name,
-      store_address,
-      store_phone,
-      date_of_purchase,
-      subtotal,
-      gst,
-      hst,
-      total,
-      total_discounts,
-      payment_method,
-      line_items,
-      approved,
-      status,
-    } = body;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Request body must contain valid JSON' }, { status: 400 });
+    }
+
+    const validation = validateEntryPayload(body, { partial: true });
+    if (validation.error || !validation.data) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
+    }
+
+    const changes = Object.entries(validation.data).filter(([field]) => field in entryColumns);
+    if (changes.length === 0) {
+      return NextResponse.json({ error: 'Request must include at least one editable field' }, { status: 400 });
+    }
+
+    const assignments = changes.map(([field], index) => `${entryColumns[field]} = $${index + 1}`);
+    const values = changes.map(([field, value]) => toSqlParameter(
+      field === 'line_items' && value !== null ? JSON.stringify(value) : value
+    ));
+    values.push(id);
 
     const result = await query(
-      `UPDATE public.chrisexp 
-       SET store_name = $1, store_address = $2, store_phone = $3, 
-           date_of_purchase = $4, subtotal = $5, gst = $6, hst = $7, 
-           total = $8, total_discounts = $9, payment_method = $10, 
-           line_items = $11, approved = $12, status = $13
-       WHERE id = $14 RETURNING *`,
-      [
-        store_name,
-        store_address,
-        store_phone,
-        date_of_purchase,
-        subtotal,
-        gst,
-        hst,
-        total,
-        total_discounts,
-        payment_method,
-        JSON.stringify(line_items),
-        approved,
-        status,
-        id,
-      ]
+      `UPDATE public.chrisexp SET ${assignments.join(', ')} WHERE id = $${values.length} RETURNING *`,
+      values
     );
 
     if (result.rows.length === 0) {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { entryStatuses, toSqlParameter, validateEntryPayload } from '@/lib/entry-validation';
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,6 +11,13 @@ export async function GET(request: NextRequest) {
     const dateTo = searchParams.get('date_to');
     const approved = searchParams.get('approved');
     const status = searchParams.get('status');
+
+    if (status && !entryStatuses.includes(status as (typeof entryStatuses)[number])) {
+      return NextResponse.json({ error: `status must be one of: ${entryStatuses.join(', ')}` }, { status: 400 });
+    }
+    if (approved !== null && approved !== 'true' && approved !== 'false') {
+      return NextResponse.json({ error: 'approved must be true or false' }, { status: 400 });
+    }
 
     let sql = 'SELECT * FROM public.chrisexp WHERE 1=1';
     const params: (string | boolean)[] = [];
@@ -57,24 +65,33 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Request body must contain valid JSON' }, { status: 400 });
+    }
 
+    const validation = validateEntryPayload(body);
+    if (validation.error || !validation.data) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
+    }
     const {
       store_name,
-      store_address = null,
-      store_phone = null,
-      date_of_purchase = null,
-      subtotal = 0,
-      gst = 0,
-      hst = 0,
-      total = 0,
-      total_discounts = 0,
-      payment_method = null,
-      line_items = null,
-      file_name = null,
-      approved = false,
-      status = 'pending',
-    } = body;
+      store_address,
+      store_phone,
+      date_of_purchase,
+      subtotal,
+      gst,
+      hst,
+      total,
+      total_discounts,
+      payment_method,
+      line_items,
+      file_name,
+      approved,
+      status,
+    } = validation.data;
 
     const result = await query(
       `INSERT INTO public.chrisexp (
@@ -82,20 +99,20 @@ export async function POST(request: NextRequest) {
         gst, hst, total, total_discounts, payment_method, line_items, file_name, approved, status
       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
       [
-        store_name,
-        store_address,
-        store_phone,
-        date_of_purchase,
-        subtotal,
-        gst,
-        hst,
-        total,
-        total_discounts,
-        payment_method,
-        line_items ? JSON.stringify(line_items) : null,
-        file_name,
-        approved,
-        status,
+        toSqlParameter(store_name),
+        toSqlParameter(store_address),
+        toSqlParameter(store_phone),
+        toSqlParameter(date_of_purchase),
+        toSqlParameter(subtotal),
+        toSqlParameter(gst),
+        toSqlParameter(hst),
+        toSqlParameter(total),
+        toSqlParameter(total_discounts),
+        toSqlParameter(payment_method),
+        toSqlParameter(line_items === null ? null : JSON.stringify(line_items)),
+        toSqlParameter(file_name),
+        toSqlParameter(approved),
+        toSqlParameter(status),
       ]
     );
 

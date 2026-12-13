@@ -41,13 +41,14 @@ export default function LineItemsEditor({ lineItems, onChange }: LineItemsEditor
         <div key={index} className="border border-gray-200 rounded-md overflow-hidden">
           <div className="flex items-center">
             <button
+              type="button"
               onClick={() => setExpandedId(expandedId === index ? null : index)}
               className="flex-1 text-left px-4 py-3 bg-gray-50 hover:bg-gray-100 flex items-center justify-between"
             >
               <div className="text-left flex-1">
                 <p className="font-medium text-gray-900">{item.name || 'Unnamed Item'}</p>
                 <p className="text-sm text-gray-600">
-                  Qty: {item.quantity || 0} × ${(item.price ?? 0).toFixed(2)} = ${((item.quantity ?? 0) * (item.price ?? 0)).toFixed(2)}
+                  Qty: {Number(item.quantity || 0)} × ${Number(item.price || 0).toFixed(2)} = ${(Number(item.quantity || 0) * Number(item.price || 0)).toFixed(2)}
                 </p>
               </div>
               <svg
@@ -62,6 +63,7 @@ export default function LineItemsEditor({ lineItems, onChange }: LineItemsEditor
               </svg>
             </button>
             <button
+              type="button"
               onClick={() => handleRemoveItem(index)}
               className="px-4 py-3 bg-gray-50 hover:bg-red-50 text-red-600 font-medium border-l border-gray-200"
               title="Delete item"
@@ -93,7 +95,7 @@ export default function LineItemsEditor({ lineItems, onChange }: LineItemsEditor
                     type="number"
                     step="0.01"
                     value={item.price}
-                    onChange={(e) => handleItemChange(index, 'price', parseFloat(e.target.value))}
+                    onChange={(e) => handleItemChange(index, 'price', Number(e.target.value || 0))}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
@@ -105,7 +107,7 @@ export default function LineItemsEditor({ lineItems, onChange }: LineItemsEditor
                     type="number"
                     step="0.01"
                     value={item.quantity}
-                    onChange={(e) => handleItemChange(index, 'quantity', parseFloat(e.target.value))}
+                    onChange={(e) => handleItemChange(index, 'quantity', Number(e.target.value || 0))}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
@@ -120,7 +122,7 @@ export default function LineItemsEditor({ lineItems, onChange }: LineItemsEditor
                     type="number"
                     step="0.01"
                     value={item.discount ?? 0}
-                    onChange={(e) => handleItemChange(index, 'discount', parseFloat(e.target.value))}
+                    onChange={(e) => handleItemChange(index, 'discount', Number(e.target.value || 0))}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
@@ -132,7 +134,7 @@ export default function LineItemsEditor({ lineItems, onChange }: LineItemsEditor
                     type="number"
                     step="0.01"
                     value={item.net_price}
-                    onChange={(e) => handleItemChange(index, 'net_price', parseFloat(e.target.value))}
+                    onChange={(e) => handleItemChange(index, 'net_price', Number(e.target.value || 0))}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
@@ -146,7 +148,7 @@ export default function LineItemsEditor({ lineItems, onChange }: LineItemsEditor
                   type="number"
                   step="0.01"
                   value={item.tax_ght_hst ?? 0}
-                  onChange={(e) => handleItemChange(index, 'tax_ght_hst', parseFloat(e.target.value))}
+                  onChange={(e) => handleItemChange(index, 'tax_ght_hst', Number(e.target.value || 0))}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
@@ -162,6 +164,7 @@ export default function LineItemsEditor({ lineItems, onChange }: LineItemsEditor
               </div>
 
               <button
+                type="button"
                 onClick={() => handleRemoveItem(index)}
                 className="w-full px-4 py-2 text-red-600 hover:bg-red-50 rounded-md font-medium"
               >
@@ -178,6 +181,7 @@ export default function LineItemsEditor({ lineItems, onChange }: LineItemsEditor
       )}
 
       <button
+        type="button"
         onClick={handleAddItem}
         className="w-full px-4 py-2 border-2 border-dashed border-gray-300 rounded-md text-gray-700 hover:border-gray-400 hover:bg-gray-50 font-medium"
       >

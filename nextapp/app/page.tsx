@@ -88,7 +88,7 @@ export default function Home() {
       const res = await fetch('/api/entries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...newEntry, status: 'pending' }),
+        body: JSON.stringify({ ...newEntry, status: newEntry.approved ? 'approved' : 'pending' }),
       });
       if (res.ok) {
         const created = await res.json();

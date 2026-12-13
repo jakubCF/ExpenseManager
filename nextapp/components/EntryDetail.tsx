@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Entry, LineItem, EntryStatus } from '@/types';
 import LineItemsEditor from './LineItemsEditor';
+import ReceiptImage from './ReceiptImage';
 
 interface EntryDetailProps {
   entry: Entry;
@@ -21,7 +22,8 @@ export default function EntryDetail({
   onDelete,
   onEntryChange,
 }: EntryDetailProps) {
-  const [imageUrl, setImageUrl] = useState<string>('');
+  const [imageData, setImageData] = useState<{ fileName: string; url: string } | null>(null);
+  const [imageRequestInProgress, setImageRequestInProgress] = useState(false);
   const [saving, setSaving] = useState(false);
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);
@@ -30,18 +32,33 @@ export default function EntryDetail({
 
   // Fetch S3 image URL
   useEffect(() => {
+    let cancelled = false;
+
     const fetchImageUrl = async () => {
-      if (!entry.file_name) return;
+      if (!entry.file_name) {
+        setImageRequestInProgress(false);
+        return;
+      }
+
+      setImageRequestInProgress(true);
       try {
-        const res = await fetch(`/api/image-url?file_name=${entry.file_name}`);
+        const params = new URLSearchParams({ file_name: entry.file_name });
+        const res = await fetch(`/api/image-url?${params.toString()}`);
+        if (!res.ok) throw new Error('Failed to fetch receipt image URL');
         const data = await res.json();
-        setImageUrl(data.url);
+        if (typeof data.url !== 'string') throw new Error('Receipt image URL is missing');
+        if (!cancelled) setImageData({ fileName: entry.file_name, url: data.url });
       } catch (error) {
-        console.error('Error fetching image:', error);
+        if (!cancelled) console.error('Error fetching image:', error);
+      } finally {
+        if (!cancelled) setImageRequestInProgress(false);
       }
     };
 
     fetchImageUrl();
+    return () => {
+      cancelled = true;
+    };
   }, [entry.file_name]);
 
   // Update local entry when prop changes
@@ -125,6 +142,8 @@ export default function EntryDetail({
   };
 
   const currentStatus = localEntry.status || (localEntry.approved ? 'approved' : 'pending');
+  const imageUrl = imageData?.fileName === entry.file_name ? imageData.url : '';
+  const imageLoading = Boolean(entry.file_name) && (!imageUrl || imageRequestInProgress);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-screen">
@@ -195,7 +214,7 @@ export default function EntryDetail({
                 type="number"
                 step="0.01"
                 value={localEntry.subtotal ?? 0}
-                onChange={(e) => handleChange('subtotal', parseFloat(e.target.value))}
+                onChange={(e) => handleChange('subtotal', Number(e.target.value || 0))}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
@@ -207,7 +226,7 @@ export default function EntryDetail({
                 type="number"
                 step="0.01"
                 value={localEntry.gst ?? 0}
-                onChange={(e) => handleChange('gst', parseFloat(e.target.value))}
+                onChange={(e) => handleChange('gst', Number(e.target.value || 0))}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
@@ -222,7 +241,7 @@ export default function EntryDetail({
                 type="number"
                 step="0.01"
                 value={localEntry.hst ?? 0}
-                onChange={(e) => handleChange('hst', parseFloat(e.target.value))}
+                onChange={(e) => handleChange('hst', Number(e.target.value || 0))}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
@@ -234,7 +253,7 @@ export default function EntryDetail({
                 type="number"
                 step="0.01"
                 value={localEntry.total_discounts ?? 0}
-                onChange={(e) => handleChange('total_discounts', parseFloat(e.target.value))}
+                onChange={(e) => handleChange('total_discounts', Number(e.target.value || 0))}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
@@ -248,7 +267,7 @@ export default function EntryDetail({
               type="number"
               step="0.01"
               value={localEntry.total ?? 0}
-              onChange={(e) => handleChange('total', parseFloat(e.target.value))}
+              onChange={(e) => handleChange('total', Number(e.target.value || 0))}
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
             />
           </div>
@@ -308,17 +327,13 @@ export default function EntryDetail({
 
       {/* Image */}
       <div className="lg:col-span-2 bg-white rounded-lg shadow p-6 flex flex-col items-center justify-center sticky top-0 h-[calc(100vh-250px)] overflow-hidden">
-        {imageUrl ? (
-          <div className="w-full h-full flex items-top justify-center">
-            <img
-              src={imageUrl}
-              alt="Receipt"
-              width={800}
-              height={800}
-              crossOrigin="anonymous"
-              className="max-w-full rounded-lg object-contain"
-            />
+        {imageLoading ? (
+          <div role="status" className="flex flex-col items-center gap-3 text-gray-600">
+            <span className="h-10 w-10 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600" />
+            <span>Loading receipt...</span>
           </div>
+        ) : imageUrl ? (
+          <ReceiptImage key={entry.file_name} src={imageUrl} />
         ) : (
           <div className="text-center text-gray-500">
             <p className="mb-2">No image available</p>
