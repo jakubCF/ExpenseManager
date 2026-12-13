@@ -9,8 +9,8 @@
 
 ## Reliability and Usability
 
-- [ ] Show visible error states when listing, creating, updating, or loading statistics fails.
-- [ ] Guard against stale filter requests overwriting newer results.
+- [x] Show visible error states when listing, creating, updating, or loading statistics fails.
+- [x] Guard against stale filter requests overwriting newer results.
 - [ ] Add automated coverage for API validation and core entry workflows when a test framework is introduced.
 
 ## Low Priority: Trusted Local-Network Deployment

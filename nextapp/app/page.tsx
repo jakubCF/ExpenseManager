@@ -20,12 +20,19 @@ export default function Home() {
     status: '',
   });
   const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [reloadEntries, setReloadEntries] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchEntries = async () => {
       try {
         setLoading(true);
+        setListError(null);
         const params = new URLSearchParams();
         if (filters.store_name) params.append('store_name', filters.store_name);
         if (filters.date_of_purchase) params.append('date_of_purchase', filters.date_of_purchase);
@@ -34,21 +41,31 @@ export default function Home() {
         if (filters.status) params.append('status', filters.status);
         else if (filters.approved) params.append('approved', filters.approved);
 
-        const res = await fetch(`/api/entries?${params.toString()}`);
+        const res = await fetch(`/api/entries?${params.toString()}`, { signal: controller.signal });
+        if (!res.ok) {
+          const payload = await res.json().catch(() => null);
+          throw new Error(typeof payload?.error === 'string' ? payload.error : 'Could not load entries');
+        }
         const data = await res.json();
+        if (!Array.isArray(data)) throw new Error('The server returned an invalid entry list');
         setEntries(data);
         setSelectedEntry(null);
       } catch (error) {
-        console.error('Error fetching entries:', error);
+        if (!controller.signal.aborted) {
+          console.error('Error fetching entries:', error);
+          setListError(error instanceof Error ? error.message : 'Could not load entries');
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     fetchEntries();
-  }, [filters]);
+    return () => controller.abort();
+  }, [filters, reloadEntries]);
 
   const handleSave = async (updatedEntry: Entry) => {
+    setMutationError(null);
     try {
       const res = await fetch(`/api/entries/${updatedEntry.id}`, {
         method: 'PUT',
@@ -56,13 +73,16 @@ export default function Home() {
         body: JSON.stringify(updatedEntry),
       });
 
-      if (res.ok) {
-        const saved = await res.json();
-        setSelectedEntry(saved);
-        setEntries(entries.map((e) => (e.id === saved.id ? saved : e)));
+      if (!res.ok) {
+        const payload = await res.json().catch(() => null);
+        throw new Error(typeof payload?.error === 'string' ? payload.error : 'Could not save entry');
       }
+      const saved = await res.json();
+      setSelectedEntry(saved);
+      setEntries((current) => current.map((e) => (e.id === saved.id ? saved : e)));
     } catch (error) {
       console.error('Error saving entry:', error);
+      setMutationError(error instanceof Error ? error.message : 'Could not save entry');
     }
   };
 
@@ -81,23 +101,30 @@ export default function Home() {
     await handleSave({ ...selectedEntry, status: 'deleted', approved: false });
   };
 
-  const handleCreate = () => setModalOpen(true);
+  const handleCreate = () => {
+    setCreateError(null);
+    setModalOpen(true);
+  };
 
   const handleModalSave = async (newEntry: Omit<Entry, 'id' | 'created_at'>) => {
+    setCreateError(null);
     try {
       const res = await fetch('/api/entries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...newEntry, status: newEntry.approved ? 'approved' : 'pending' }),
       });
-      if (res.ok) {
-        const created = await res.json();
-        setEntries([created, ...entries]);
-        setModalOpen(false);
-        setSelectedEntry(created);
+      if (!res.ok) {
+        const payload = await res.json().catch(() => null);
+        throw new Error(typeof payload?.error === 'string' ? payload.error : 'Could not create entry');
       }
+      const created = await res.json();
+      setEntries((current) => [created, ...current]);
+      setModalOpen(false);
+      setSelectedEntry(created);
     } catch (error) {
       console.error('Error creating entry:', error);
+      setCreateError(error instanceof Error ? error.message : 'Could not create entry');
     }
   };
 
@@ -115,6 +142,18 @@ export default function Home() {
         </div>
 
         <FilterBar filters={filters} setFilters={setFilters} />
+        {listError && (
+          <div role="alert" className="mt-3 flex items-center justify-between rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <span>Could not load entries: {listError}</span>
+            <button
+              type="button"
+              onClick={() => setReloadEntries((count) => count + 1)}
+              className="ml-4 font-semibold underline"
+            >
+              Retry
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="max-w-full mx-auto px-4 flex-1 overflow-hidden">
@@ -140,11 +179,17 @@ export default function Home() {
                 onReject={handleReject}
                 onDelete={handleDelete}
                 onEntryChange={setSelectedEntry}
+                operationError={mutationError}
               />
             </div>
           )}
         </div>
-        <EntryModal open={modalOpen} onClose={() => setModalOpen(false)} onSave={handleModalSave} />
+        <EntryModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          onSave={handleModalSave}
+          error={createError}
+        />
       </div>
     </main>
   );

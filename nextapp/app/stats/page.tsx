@@ -15,14 +15,24 @@ interface YearStats {
 export default function StatsPage() {
   const [stats, setStats] = useState<YearStats[]>([]);
   const [loading, setLoading] = useState(true);
+  const [statsError, setStatsError] = useState<string | null>(null);
+  const [reloadStats, setReloadStats] = useState(0);
   const [totals, setTotals] = useState({ subtotal: 0, taxes: 0, total: 0, count: 0 });
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchStats = async () => {
       try {
         setLoading(true);
-        const res = await fetch('/api/entries?status=approved');
+        setStatsError(null);
+        const res = await fetch('/api/entries?status=approved', { signal: controller.signal });
+        if (!res.ok) {
+          const payload = await res.json().catch(() => null);
+          throw new Error(typeof payload?.error === 'string' ? payload.error : 'Could not load statistics');
+        }
         const entries: Entry[] = await res.json();
+        if (!Array.isArray(entries)) throw new Error('The server returned invalid statistics data');
 
         const yearMap = new Map<number, YearStats>();
 
@@ -64,14 +74,18 @@ export default function StatsPage() {
 
         setTotals(totalsData);
       } catch (error) {
-        console.error('Error fetching stats:', error);
+        if (!controller.signal.aborted) {
+          console.error('Error fetching stats:', error);
+          setStatsError(error instanceof Error ? error.message : 'Could not load statistics');
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     fetchStats();
-  }, []);
+    return () => controller.abort();
+  }, [reloadStats]);
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('en-CA', {
@@ -103,7 +117,18 @@ export default function StatsPage() {
           </Link>
         </div>
 
-        {stats.length === 0 ? (
+        {statsError ? (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-8 text-center text-red-800">
+            <p className="mb-4">Could not load statistics: {statsError}</p>
+            <button
+              type="button"
+              onClick={() => setReloadStats((count) => count + 1)}
+              className="rounded-md bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-800"
+            >
+              Retry
+            </button>
+          </div>
+        ) : stats.length === 0 ? (
           <div className="bg-white rounded-lg shadow p-8 text-center text-gray-500">
             <p>No approved expenses found.</p>
           </div>

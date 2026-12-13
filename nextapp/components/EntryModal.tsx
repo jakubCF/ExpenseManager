@@ -26,10 +26,11 @@ type NewEntry = Omit<
 interface EntryModalProps {
   open: boolean;
   onClose: () => void;
-  onSave: (entry: NewEntry) => void;
+  onSave: (entry: NewEntry) => Promise<void>;
+  error?: string | null;
 }
 
-export default function EntryModal({ open, onClose, onSave }: EntryModalProps) {
+export default function EntryModal({ open, onClose, onSave, error }: EntryModalProps) {
   const [form, setForm] = useState<NewEntry>({
     store_name: '',
     store_address: '',
@@ -45,14 +46,20 @@ export default function EntryModal({ open, onClose, onSave }: EntryModalProps) {
     file_name: '',
     approved: false,
   });
+  const [saving, setSaving] = useState(false);
 
   const handleChange = (field: string, value: string | number | boolean | LineItem[]) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onSave(form);
+    setSaving(true);
+    try {
+      await onSave(form);
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (!open) return null;
@@ -71,6 +78,11 @@ export default function EntryModal({ open, onClose, onSave }: EntryModalProps) {
         </button>
         <h3 className="text-lg font-semibold mb-4">Create New Entry</h3>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {error && (
+            <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+              Could not create entry: {error}
+            </p>
+          )}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Store Name</label>
             <input
@@ -200,15 +212,17 @@ export default function EntryModal({ open, onClose, onSave }: EntryModalProps) {
             <button
               type="button"
               onClick={onClose}
+              disabled={saving}
               className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
             >
               Cancel
             </button>
             <button
               type="submit"
+              disabled={saving}
               className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
             >
-              Save
+              {saving ? 'Saving...' : 'Save'}
             </button>
           </div>
         </form>

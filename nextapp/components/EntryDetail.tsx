@@ -12,6 +12,7 @@ interface EntryDetailProps {
   onReject: () => Promise<void>;
   onDelete: () => Promise<void>;
   onEntryChange: (entry: Entry) => void;
+  operationError?: string | null;
 }
 
 export default function EntryDetail({
@@ -21,6 +22,7 @@ export default function EntryDetail({
   onReject,
   onDelete,
   onEntryChange,
+  operationError,
 }: EntryDetailProps) {
   const [imageData, setImageData] = useState<{ fileName: string; url: string } | null>(null);
   const [imageRequestInProgress, setImageRequestInProgress] = useState(false);
@@ -285,6 +287,11 @@ export default function EntryDetail({
           </div>
 
           <div className="flex flex-col gap-2 py-4 border-t">
+            {operationError && (
+              <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                {operationError}
+              </p>
+            )}
             <button
               onClick={handleSave}
               disabled={saving}
