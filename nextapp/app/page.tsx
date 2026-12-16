@@ -133,12 +133,20 @@ export default function Home() {
       <div className="max-w-full mx-auto p-4 flex-shrink-0">
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-3xl font-bold text-gray-900">Expense Manager</h1>
-          <Link
-            href="/stats"
-            className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 font-medium"
-          >
-            View Statistics
-          </Link>
+          <div className="flex gap-2">
+            <Link
+              href="/upload"
+              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-medium"
+            >
+              Upload bill
+            </Link>
+            <Link
+              href="/stats"
+              className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 font-medium"
+            >
+              View Statistics
+            </Link>
+          </div>
         </div>
 
         <FilterBar filters={filters} setFilters={setFilters} />
